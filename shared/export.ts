@@ -9,8 +9,8 @@ import {
   progress,
   strategyView,
   type ChunkStatus,
-} from "../../shared/derive";
-import type { Hunk, Meta, Plan, PrKey, ReviewState } from "../../shared/schema";
+} from "./derive";
+import type { Hunk, Meta, Plan, PrKey, ReviewState } from "./schema";
 
 const MARK: Record<ChunkStatus, string> = {
   done: "[x]",
