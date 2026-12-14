@@ -4,7 +4,7 @@ import { basename, dirname, extname, join, normalize, sep } from "node:path";
 import { parsePrKey } from "../../shared/derive";
 import { ReviewState, type RunSummary } from "../../shared/schema";
 import { validatePlan } from "../../shared/validate";
-import { exportMarkdown } from "./export";
+import { exportMarkdown } from "../../shared/export";
 import { fileText } from "./git";
 import { readRubric } from "./rubric";
 import { RUNS_DIR, readHunks, readLinks, readMeta, readPlanRaw, readState, runPaths, slug, writeJson, type RunPaths } from "./runs";

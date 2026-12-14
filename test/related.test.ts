@@ -9,7 +9,7 @@ import { extractStack, parentsFirst } from "../cli/lib/extract";
 import { parseRelated, walkRelated, type ForgePR, type Remote } from "../cli/lib/forge";
 import { readPlanRaw, writeJson } from "../cli/lib/runs";
 import { formatNext, runStatus } from "../cli/lib/next";
-import { exportMarkdown } from "../cli/lib/export";
+import { exportMarkdown } from "../shared/export";
 import { relatedRepo as makeRelated, sh } from "./fixture";
 
 const cleanup: (() => unknown)[] = [];

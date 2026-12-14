@@ -12,6 +12,15 @@ export interface RunData {
   rubric?: Rubric;
 }
 
+// Where the review app gets its data and saves the review.
+export interface DataSource {
+  loadRun(): Promise<RunData>;
+  saveState(state: ReviewState): Promise<ReviewState>;
+  exportReview(): Promise<{ path: string; markdown: string }>;
+  loadFile(path: string, pr?: PrKey): Promise<{ lines: string[] }>;
+  loadRuns(): Promise<RunSummary[]>;
+}
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
     method,
@@ -23,9 +32,20 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return data as T;
 }
 
-export const loadRun = () => call<RunData>("GET", "api/run");
-export const saveState = (state: ReviewState) => call<ReviewState>("PUT", "api/state", state);
-export const exportReview = () => call<{ path: string; markdown: string }>("POST", "api/export");
-export const loadFile = (path: string, pr?: PrKey) =>
-  call<{ lines: string[] }>("GET", `api/file?path=${encodeURIComponent(path)}${pr === undefined ? "" : `&pr=${encodeURIComponent(pr)}`}`);
-export const loadRuns = () => call<RunSummary[]>("GET", "api/runs");
+// The API of `spark-joy serve`, at paths relative to the page.
+export const serverSource: DataSource = {
+  loadRun: () => call("GET", "api/run"),
+  saveState: (state) => call("PUT", "api/state", state),
+  exportReview: () => call("POST", "api/export"),
+  loadFile: (path, pr) =>
+    call("GET", `api/file?path=${encodeURIComponent(path)}${pr === undefined ? "" : `&pr=${encodeURIComponent(pr)}`}`),
+  loadRuns: () => call("GET", "api/runs"),
+};
+
+const source: DataSource = serverSource;
+
+export const loadRun = () => source.loadRun();
+export const saveState = (state: ReviewState) => source.saveState(state);
+export const exportReview = () => source.exportReview();
+export const loadFile = (path: string, pr?: PrKey) => source.loadFile(path, pr);
+export const loadRuns = () => source.loadRuns();

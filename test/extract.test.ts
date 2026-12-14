@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { main } from "../cli/index";
 import { extract } from "../cli/lib/extract";
 import { gitlabDraftNotes, reviewPayload } from "../cli/lib/comments";
-import { exportMarkdown } from "../cli/lib/export";
+import { exportMarkdown } from "../shared/export";
 import { expandIds, outline } from "../cli/lib/format";
 import { formatNext, runStatus } from "../cli/lib/next";
 import { readHunks, readLinks, readMeta, readState, runPaths, writeJson } from "../cli/lib/runs";

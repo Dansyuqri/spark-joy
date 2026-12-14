@@ -9,7 +9,7 @@ import { validatePlan } from "../shared/validate";
 import { gitlabDraftNotes, reviewPayload, stackDraftNotes, stackReviews, type DraftNote, type ReviewPayload, type StackTarget } from "./lib/comments";
 import { extract, extractStack } from "./lib/extract";
 import { cliForge, cloneUrl, parsePrArg, parsePrRef, parseRemote, refLabel, refName, relatedLine, relatedRefs, sameRepo, type Forge, type ForgeKind, type Remote } from "./lib/forge";
-import { exportMarkdown } from "./lib/export";
+import { exportMarkdown } from "../shared/export";
 import { describeMeta, expandIds, formatLinks, outline, showFile, showHunks } from "./lib/format";
 import * as g from "./lib/git";
 import { formatNext, postedPath, runStatus, type Step } from "./lib/next";
