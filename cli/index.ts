@@ -324,6 +324,7 @@ export async function main(argv: string[], cwd = process.cwd(), deps: Deps = {})
         const outDir = resolve(cwd, values.static);
         const { files } = await exportStatic({ paths: p, appDir: join(PKG_ROOT, "dist", "app"), outDir, force: values.force });
         console.log(`wrote the review app for ${p.name} to ${relative(cwd, outDir) || "."} (${files} file texts)`);
+        if (!files) console.log("warning: no file text could be read, so expanding context will show nothing; export from the repo the run was made in");
         console.log("notes made on that page stay in the reader's browser; it contains the diff, so publish it only where the repo's readers can see it");
         return 0;
       }
