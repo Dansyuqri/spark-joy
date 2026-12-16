@@ -141,6 +141,7 @@ Every command ends with a `next:` line saying what comes next: a command to run,
 | `spark-joy validate [--json]` | Check `plan.json` against the hunks |
 | `spark-joy serve [--port n]` | Start the review app, or add the run to the one already running on that port |
 | `spark-joy export [--stdout]` | Write `review.md` |
+| `spark-joy export --static <dir> [--force]` | Write the review app with the run baked in, for GitLab Pages or any static host |
 | `spark-joy comments [--gitlab] [--stdout]` | Write `comments.json`: your notes as a pending GitHub review or GitLab draft notes; one file per PR for a stack |
 | `spark-joy comments --post [--pr n]` | Post them through `gh` or `glab`, pending until you submit |
 | `spark-joy split [--check cmd] [--apply]` | Turn a split plan into stacked local branches |
@@ -206,6 +207,29 @@ spark-joy serve --run pr-12-related
 - `comments --post` sends each note to the PR it was left on, inline on that PR's own lines. A note on a chunk that spans PRs goes to the highest one and names the others.
 
 <p align="center"><img src="assets/related-across-repos.gif" width="800" alt="Linking an acme/api PR to an acme/web PR, loading both repos' PRs into one review, grouping them across PRs, and seeing each repo's package.json apart"></p>
+
+## Publish a review to GitLab Pages
+
+`spark-joy export --static public` writes the review app with one run baked in: a copy of the app, the run (`run.json`, with your local repo path left out) and the text of each changed file (`files.json`). Any static host can serve it, below any path, with no server behind it. It refuses a folder that isn't empty unless you pass `--force`, which writes over files but deletes nothing.
+
+On the static page, the reviewed marks and notes are kept in the reader's browser, and the summary is built there too, to copy into a comment. Posting comments needs `spark-joy` itself.
+
+A `pages` job that publishes it:
+
+```yaml
+pages:
+  image: node:24
+  script:
+    - npx @dansyuqri/spark-joy export --static public --run my-review
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+```
+
+- Runs live in your local `.spark-joy` folder, which ignores itself in git, so CI can only export a run that you commit (for example with `git add -f .spark-joy/my-review`) or that the job builds itself.
+- The page contains the diff. Set the project's Pages access control to match the repo's visibility, so only the people who can read the code can read the review.
 
 ## Develop
 

@@ -1,6 +1,6 @@
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { defaultPrefix, prKey, prRef } from "../shared/derive";
@@ -17,6 +17,7 @@ import { postNotes, type PostTarget } from "./lib/post";
 import { readHunks, readLinks, readMeta, readPlanRaw, readState, resolveRun, stackCommentsPath, writeJson, type RunPaths } from "./lib/runs";
 import { formatRubric, readRubric } from "./lib/rubric";
 import { joinHub } from "./lib/hub";
+import { exportStatic } from "./lib/static";
 import { buildStack, checkStack, createBranches, prsMarkdown } from "./lib/stack";
 
 const PKG_ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -56,6 +57,9 @@ Commands:
       --port <n>        Port to listen on, or join the app already on it (default 4848)
   export                Write review.md with progress, notes and the feature summary
       --stdout          Print instead of writing the file
+      --static <dir>    Write the review app with this run baked in, for GitLab Pages
+                        or any static host; notes are kept in the browser
+      --force           Write into a <dir> that isn't empty (nothing is deleted)
   comments              Write comments.json: your notes as a pending GitHub review, word for word.
                         For a stack, one comments-<n>.json per PR or MR with notes
       --gitlab          As GitLab draft notes instead, one request body per note
@@ -130,6 +134,7 @@ export async function main(argv: string[], cwd = process.cwd(), deps: Deps = {})
       json: { type: "boolean" },
       port: { type: "string" },
       stdout: { type: "boolean" },
+      static: { type: "string" },
       gitlab: { type: "boolean" },
       post: { type: "boolean" },
       pr: { type: "string" },
@@ -315,6 +320,13 @@ export async function main(argv: string[], cwd = process.cwd(), deps: Deps = {})
 
     case "export": {
       const p = await run(cwd, values.run);
+      if (values.static !== undefined) {
+        const outDir = resolve(cwd, values.static);
+        const { files } = await exportStatic({ paths: p, appDir: join(PKG_ROOT, "dist", "app"), outDir, force: values.force });
+        console.log(`wrote the review app for ${p.name} to ${relative(cwd, outDir) || "."} (${files} file texts)`);
+        console.log("notes made on that page stay in the reader's browser; it contains the diff, so publish it only where the repo's readers can see it");
+        return 0;
+      }
       const raw = await readPlanRaw(p);
       const hunks = await readHunks(p);
       const result = raw === undefined ? undefined : validatePlan(raw, hunks);

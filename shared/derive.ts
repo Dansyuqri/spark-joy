@@ -274,3 +274,7 @@ export function fileSteps(view: StrategyView, file: string, prs?: StrategyView):
 export function viewFiles(view: StrategyView): string[] {
   return [...new Set([...view.chunks.flatMap((c) => c.hunks), ...view.skim].map(fileIn))];
 }
+
+// The key of a file's text in a static export's files.json: its path, or
+// "<pr>\0<path>" when the run has PRs, since each PR has its own version.
+export const staticFileKey = (path: string, pr?: PrKey): string => (pr === undefined ? path : `${pr}\0${path}`);
