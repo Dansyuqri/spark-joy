@@ -54,7 +54,8 @@ async function getJson<T>(path: string): Promise<T> {
 // run.json and files.json next to the page, and the review is kept in the
 // browser, per page path, since there is no server to save it to.
 export function staticSource(storage: Storage, page: string): DataSource {
-  const key = `spark-joy:state:${page}`;
+  // One review per export, whether it is opened at /x/ or /x/index.html.
+  const key = `spark-joy:state:${page.replace(/\/index\.html$/, "/")}`;
   let run: Promise<RunData> | undefined;
   let files: Promise<Record<string, string[]>> | undefined;
 

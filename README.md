@@ -228,7 +228,7 @@ pages:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 ```
 
-- Runs live in your local `.spark-joy` folder, which ignores itself in git, so CI can only export a run that you commit (for example with `git add -f .spark-joy/my-review`) or that the job builds itself.
+- Runs live in your local `.spark-joy` folder, which ignores itself in git, so CI can only export a run that you commit (for example with `git add -f .spark-joy/my-review`) or that the job builds itself. A committed run still reads file text from the folder it was made in, so in CI its page shows the diff but can't expand context (the export warns when it found no file text); building the run in the job avoids that.
 - The page contains the diff. Set the project's Pages access control to match the repo's visibility, so only the people who can read the code can read the review.
 
 ## Develop

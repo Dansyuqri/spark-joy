@@ -111,6 +111,8 @@ describe("staticSource", () => {
     expect((await a.loadRun()).state).toEqual(baked);
     await a.saveState({ ...baked, reviewed: ["mine"] });
     expect((await a.loadRun()).state.reviewed).toEqual(["mine"]);
+    // The same export opened at its index.html shares that review.
+    expect((await staticSource(storage, "/group/a/index.html").loadRun()).state.reviewed).toEqual(["mine"]);
     // Another page path keeps its own review.
     expect((await staticSource(storage, "/group/b/").loadRun()).state).toEqual(baked);
   });
