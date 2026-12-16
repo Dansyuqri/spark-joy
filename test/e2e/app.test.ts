@@ -1,12 +1,16 @@
-import { existsSync, rmSync, writeFileSync } from "node:fs";
-import { request } from "node:http";
-import { join } from "node:path";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { createServer, request } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { extname, join, normalize } from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { extract, extractStack } from "../../cli/lib/extract";
 import { readPlanRaw, readState, runPaths, writeJson } from "../../cli/lib/runs";
 import { joinHub } from "../../cli/lib/hub";
 import { serve } from "../../cli/lib/server";
+import { exportStatic } from "../../cli/lib/static";
 import { makeRepo, multiRepo, planFor, relatedRepo, stackRepo } from "../fixture";
 
 const appDir = join(__dirname, "../../dist/app");
@@ -508,5 +512,74 @@ describe("review app", () => {
       body: "{}",
     });
     expect(put.status).toBe(403);
+  });
+});
+
+describe("static export", () => {
+  // A plain static file server, like GitLab Pages, with the export below a subpath.
+  async function staticHost(dir: string, base: string) {
+    const requests: string[] = [];
+    const s = createServer(async (req, res) => {
+      const path = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+      requests.push(path);
+      const rel = path.startsWith(base) ? path.slice(base.length) || "index.html" : undefined;
+      const file = rel === undefined ? undefined : join(dir, normalize(rel));
+      const data = file?.startsWith(dir) ? await readFile(file).catch(() => undefined) : undefined;
+      if (!data) {
+        res.writeHead(404).end();
+        return;
+      }
+      const type = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" }[extname(file!)];
+      res.writeHead(200, type ? { "content-type": type } : {}).end(data);
+    });
+    await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
+    const { port } = s.address() as AddressInfo;
+    return { url: `http://127.0.0.1:${port}${base}`, requests, close: () => new Promise((r) => s.close(r)) };
+  }
+
+  it("serves a run's review from a static host below a subpath, with no API", async () => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const repo = makeRepo();
+    const out = mkdtempSync(join(tmpdir(), "spark-joy-public-"));
+    const { hunks, paths } = await extract({ cwd: repo, base: "main" });
+    await writeJson(paths.plan, planFor(hunks));
+    await exportStatic({ paths, appDir, outDir: out, force: true });
+    const host = await staticHost(out, "/group/project/");
+    try {
+      await page.goto(host.url);
+      await page.getByRole("heading", { name: "Foundations first" }).waitFor();
+      await page.getByRole("button", { name: "Start" }).first().click();
+      await page.getByRole("heading", { name: /Core/ }).waitFor();
+      await page.locator("#chunk-note").fill("Fine from Pages.");
+      await page.locator(".saving", { hasText: "Saved" }).waitFor();
+      await page.screenshot({ path: process.env.SHOT_STATIC ?? "/dev/null" }).catch(() => {});
+
+      // The review is kept in the browser across a reload.
+      await page.reload();
+      await page.getByRole("heading", { name: /Core/ }).waitFor();
+      await expect(page.locator("#chunk-note").inputValue()).resolves.toBe("Fine from Pages.");
+
+      // Expanding context reads files.json. Chunk 1 is a new file; 2 changes math.ts.
+      await page.goto(`${host.url}#/review/2`);
+      const file = page.locator("details.file", { has: page.locator(".view-file") }).first();
+      await file.locator(".view-file").click();
+      await file.locator(".view-file", { hasText: "Diff only" }).waitFor();
+      await file.locator("tr.line.expanded").first().waitFor();
+      await expect.poll(() => file.locator("tr.gap-row").count()).toBe(0);
+
+      await page.getByRole("link", { name: "Summary" }).click();
+      await page.getByRole("button", { name: "Export review.md" }).click();
+      await expect(page.locator(".export textarea").inputValue()).resolves.toContain("Fine from Pages.");
+
+      expect(host.requests).toContain("/group/project/run.json");
+      expect(host.requests.filter((r) => r === "/group/project/files.json")).toHaveLength(1);
+      expect(host.requests.filter((r) => r.includes("/api/"))).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await host.close();
+      rmSync(out, { recursive: true, force: true });
+      rmSync(repo, { recursive: true, force: true });
+    }
   });
 });

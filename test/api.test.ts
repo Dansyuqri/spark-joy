@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { exportReview, loadFile, loadRun, loadRuns, saveState } from "../src/api";
+import { exportReview, loadFile, loadRun, loadRuns, saveState, staticSource } from "../src/api";
 import type { ReviewState } from "../shared/schema";
+import { rmSync } from "node:fs";
+import { extract } from "../cli/lib/extract";
+import { writeJson } from "../cli/lib/runs";
+import { loadRun as loadServerRun } from "../cli/lib/server";
+import { exportMarkdown } from "../shared/export";
+import { makeRepo, planFor } from "./fixture";
 
 // Characterization tests: the requests the review app makes to `serve`.
 interface Call {
@@ -69,5 +75,81 @@ describe("review app API calls", () => {
     await expect(exportReview()).rejects.toThrow("no valid plan to export");
     mockFetch(500, {}, "Internal Server Error");
     await expect(loadRun()).rejects.toThrow("Internal Server Error");
+  });
+});
+
+describe("staticSource", () => {
+  // An in-memory stand-in for localStorage.
+  function memoryStorage(init: Record<string, string> = {}): Storage {
+    const m = new Map(Object.entries(init));
+    return {
+      getItem: (k) => m.get(k) ?? null,
+      setItem: (k, v) => void m.set(k, v),
+      removeItem: (k) => void m.delete(k),
+      clear: () => m.clear(),
+      key: (i) => [...m.keys()][i] ?? null,
+      get length() {
+        return m.size;
+      },
+    };
+  }
+
+  const baked = { reviewed: ["baked"], chunkNotes: {}, lineNotes: [] };
+  function mockStatic(run: unknown, files: unknown = {}) {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      urls.push(url);
+      return new Response(JSON.stringify(url === "run.json" ? run : files));
+    });
+    return urls;
+  }
+
+  it("loads run.json, preferring state saved for this page over the baked state", async () => {
+    mockStatic({ hasPlan: false, state: baked });
+    const storage = memoryStorage();
+    const a = staticSource(storage, "/group/a/");
+    expect((await a.loadRun()).state).toEqual(baked);
+    await a.saveState({ ...baked, reviewed: ["mine"] });
+    expect((await a.loadRun()).state.reviewed).toEqual(["mine"]);
+    // Another page path keeps its own review.
+    expect((await staticSource(storage, "/group/b/").loadRun()).state).toEqual(baked);
+  });
+
+  it("ignores saved state it can't parse", async () => {
+    mockStatic({ hasPlan: false, state: baked });
+    for (const bad of ["{not json", JSON.stringify({ reviewed: "nope" })]) {
+      const s = staticSource(memoryStorage({ "spark-joy:state:/p/": bad }), "/p/");
+      expect((await s.loadRun()).state).toEqual(baked);
+    }
+  });
+
+  it("reads files.json once, by path or by PR and path", async () => {
+    const urls = mockStatic({}, { "a.ts": ["one"], "2\0b.ts": ["two"] });
+    const s = staticSource(memoryStorage(), "/p/");
+    expect(urls).toEqual([]);
+    expect(await s.loadFile("a.ts")).toEqual({ lines: ["one"] });
+    expect(await s.loadFile("b.ts", 2)).toEqual({ lines: ["two"] });
+    await expect(s.loadFile("b.ts")).rejects.toThrow("no text for that file");
+    expect(urls).toEqual(["files.json"]);
+    expect(await s.loadRuns()).toEqual([]);
+  });
+
+  it("builds the summary in the browser from the saved state, and refuses without a plan", async () => {
+    const root = makeRepo();
+    try {
+      const { hunks, paths } = await extract({ cwd: root, base: "main" });
+      await writeJson(paths.plan, planFor(hunks));
+      const run = await loadServerRun(paths);
+      mockStatic(run);
+      const s = staticSource(memoryStorage(), "/p/");
+      await s.saveState({ ...run.state, chunkNotes: { "layers/core": "Looks fine." } });
+      const { markdown } = await s.exportReview();
+      expect(markdown).toContain("Looks fine.");
+      expect(markdown).toBe(exportMarkdown(run.meta, run.hunks, run.plan!, (await s.loadRun()).state));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+    mockStatic({ hasPlan: false, state: baked });
+    await expect(staticSource(memoryStorage(), "/p/").exportReview()).rejects.toThrow("no valid plan to export");
   });
 });

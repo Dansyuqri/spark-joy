@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, normalize, sep } from "node:path";
 import { parsePrKey } from "../../shared/derive";
-import { ReviewState, type RunSummary } from "../../shared/schema";
+import { ReviewState, type PrKey, type RunSummary } from "../../shared/schema";
 import { validatePlan } from "../../shared/validate";
 import { exportMarkdown } from "../../shared/export";
 import { fileText } from "./git";
@@ -39,7 +39,7 @@ function send(res: ServerResponse, status: number, data: unknown) {
 
 // Everything the app needs, read fresh from disk on each request so a plan
 // rewritten by the agent shows up on the next reload.
-async function loadRun(paths: RunPaths) {
+export async function loadRun(paths: RunPaths) {
   const [meta, hunks, raw, state, links] = await Promise.all([
     readMeta(paths),
     readHunks(paths),
@@ -61,27 +61,30 @@ async function loadRun(paths: RunPaths) {
   };
 }
 
+// The lines of a changed file, as /api/file serves them: the status and body.
+// Only files in the diff, so this can't read anything else on disk.
+export async function fileLines(paths: RunPaths, file: string, pr: PrKey | undefined): Promise<[number, { lines: string[] } | { error: string }]> {
+  const [meta, hunks] = await Promise.all([readMeta(paths), readHunks(paths)]);
+  const hs = hunks.filter((h) => h.file === file && (pr === undefined || h.pr === pr));
+  if (!hs.length || hs[0]!.status === "deleted" || hs.some((h) => h.flags.includes("binary")))
+    return [404, { error: "no text for that file" }];
+  const text = await fileText(meta.repoRoot, meta, file, pr).catch(() => undefined);
+  if (text === undefined) return [404, { error: "no text for that file" }];
+  if (text.length > MAX_FILE || text.includes("\0")) return [404, { error: "file too large or binary" }];
+  const lines = text.split("\n");
+  if (lines.at(-1) === "") lines.pop();
+  return [200, { lines: lines.map((l) => l.replace(/\r$/, "")) }];
+}
+
 // The API for one run: the status and body to send, or undefined when `path`
 // (the request path below the run, e.g. "/api/run") isn't part of it.
 async function runApi(paths: RunPaths, req: IncomingMessage, path: string, query: URLSearchParams): Promise<[number, unknown] | undefined> {
   if (path === "/api/run" && req.method === "GET") return [200, await loadRun(paths)];
 
-  // Full text of a changed file, so the app can expand context. Only files
-  // in the diff, so this can't read anything else on disk.
+  // Full text of a changed file, so the app can expand context.
   if (path === "/api/file" && req.method === "GET") {
-    const file = query.get("path") ?? "";
     // Stack runs: which PR's version of the file.
-    const pr = parsePrKey(query.get("pr"));
-    const [meta, hunks] = await Promise.all([readMeta(paths), readHunks(paths)]);
-    const hs = hunks.filter((h) => h.file === file && (pr === undefined || h.pr === pr));
-    if (!hs.length || hs[0]!.status === "deleted" || hs.some((h) => h.flags.includes("binary")))
-      return [404, { error: "no text for that file" }];
-    const text = await fileText(meta.repoRoot, meta, file, pr).catch(() => undefined);
-    if (text === undefined) return [404, { error: "no text for that file" }];
-    if (text.length > MAX_FILE || text.includes("\0")) return [404, { error: "file too large or binary" }];
-    const lines = text.split("\n");
-    if (lines.at(-1) === "") lines.pop();
-    return [200, { lines: lines.map((l) => l.replace(/\r$/, "")) }];
+    return fileLines(paths, query.get("path") ?? "", parsePrKey(query.get("pr")));
   }
 
   if (path === "/api/state" && req.method === "PUT") {
