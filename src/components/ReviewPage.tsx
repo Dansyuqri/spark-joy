@@ -16,6 +16,7 @@ import { fileLinks, mergeLinks, symbolTargets } from "../../shared/graph";
 import type { Hunk, LineNote, Plan, ReviewState } from "../../shared/schema";
 import type { RunData } from "../api";
 import { routeHref, type Update } from "../App";
+import { newId } from "../id";
 import { DiffView } from "./DiffView";
 import { Kind, PrHeading, PrLink, PrLinks, Risk, StatusIcon, Text, plural } from "./bits";
 
@@ -88,7 +89,7 @@ export function ReviewPage({ data, plan, view, state, update, at, file, hunk }: 
     update((s) => ({
       ...s,
       // In a stack, a line number only means something within its PR, which the anchor carries.
-      lineNotes: [...s.lineNotes, { ...n, id: crypto.randomUUID(), at: new Date().toISOString() }],
+      lineNotes: [...s.lineNotes, { ...n, id: newId(), at: new Date().toISOString() }],
     }));
   const editNote = (id: string, text: string) =>
     update((s) => ({
