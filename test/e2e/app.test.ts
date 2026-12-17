@@ -109,6 +109,26 @@ describe("review app", () => {
     expect(errors).toEqual([]);
   });
 
+  it("saves a line note where crypto.randomUUID is missing, as on plain HTTP away from localhost", async () => {
+    const insecure = await browser.newPage();
+    await insecure.addInitScript(() => {
+      Object.defineProperty(Crypto.prototype, "randomUUID", { value: undefined });
+    });
+    const errors: string[] = [];
+    insecure.on("pageerror", (e) => errors.push(e.message));
+    try {
+      await insecure.goto(`${server.url}#/review/2`);
+      await insecure.getByRole("heading", { name: /Rest/ }).waitFor();
+      await insecure.locator("tr.line.add td.no, tr.line.del td.no").first().click();
+      await insecure.getByPlaceholder(/Line note/).fill("Saved without randomUUID");
+      await insecure.getByRole("button", { name: "Save", exact: true }).click();
+      await insecure.locator(".line-note .text", { hasText: "Saved without randomUUID" }).waitFor();
+      expect(errors).toEqual([]);
+    } finally {
+      await insecure.close();
+    }
+  });
+
   it("labels risky chunks with their reason and shows the agreed rubric", async () => {
     writeFileSync(join(root, ".spark-joy.md"), "# spark-joy\n## Risk\n- high: public API\n- med: shared utils\n");
     await page.goto(`${server.url}/#/plan`);
