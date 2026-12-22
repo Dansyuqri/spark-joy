@@ -356,13 +356,19 @@ export function cliForge(remote: Remote): Forge {
         if (!e) return resolve(stdout);
         const code = (e as NodeJS.ErrnoException).code;
         if (code === "ENOENT") reject(new Error(`${bin} is not installed; install it and run \`${login}\``));
-        else reject(new Error(`${bin} api ${args.at(-1)} failed: ${(stderr || e.message).trim()}; check \`${login}\``));
+        const detail = (stderr || e.message).trim();
+        // Only point at the login when the forge says so: a 4xx about the
+        // request itself (415, 422) is not an auth problem.
+        const hint = /\b40[13]\b|unauthori[sz]ed|forbidden|not logged in|authenticat|token/i.test(detail) ? `; check \`${login}\`` : "";
+        reject(new Error(`${bin} api ${args.at(-1)} failed: ${detail}${hint}`));
       });
       if (input !== undefined) child.stdin!.end(input);
     });
   const api = async (path: string, paginate = false) => parseJsonStream(await call([...(paginate ? ["--paginate"] : []), path]));
   const send = (method: string) => async (path: string, body: unknown) =>
-    void (await call(["--method", method, "--input", "-", path], JSON.stringify(body)));
+    // glab sends --input bodies without a JSON content type, and GitLab answers
+    // 415 for nested fields such as a draft note's position; say it explicitly.
+    void (await call(["--method", method, "--header", "Content-Type: application/json", "--input", "-", path], JSON.stringify(body)));
   const post = send("POST");
   if (remote.forge === "github") {
     const repo = `repos/${remote.path}`;
