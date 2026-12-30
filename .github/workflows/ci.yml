@@ -21,6 +21,13 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
+      # The VS Code extension bundles the CLI's code, so build it here to catch breaks between them.
+      - run: npm ci --no-audit --no-fund
+        working-directory: packages/vscode
+      - run: npm run typecheck
+        working-directory: packages/vscode
+      - run: npm run package
+        working-directory: packages/vscode
       # Skip --with-deps: the runner image already has every library Chromium needs, and the extra fonts it
       # pulls from the Ubuntu mirror have taken up to 8 minutes. Keep the browser itself across runs.
       - name: Playwright version

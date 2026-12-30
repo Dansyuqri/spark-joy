@@ -62,6 +62,7 @@ More in [Review related PRs](#review-related-prs).
 - **Progress survives new commits.** Review state is stored by hunk content, so after a push you re-extract and only new or changed hunks need another look.
 - **Linked code.** Under each file, **Uses** and **Used by** list the other changed files it's linked to; click an underlined name to jump to its definition.
 - **Agent or terminal.** Your agent can drive every step, or run any `spark-joy` command yourself. See [Agent or terminal](#agent-or-terminal).
+- **Review in VS Code.** A VS Code extension lists each run's PRs or chunks in a sidebar and opens their changes in VS Code's own diff editor, with Viewed checkboxes shared with the app. See [Review in VS Code](#review-in-vs-code).
 - **Every run on one page.** Each `spark-joy serve`, from any repo, joins the app already running on http://127.0.0.1:4848, whose home page lists every run being served. Stop the terminal that started it and another one takes over, so links keep working.
 - **Signed commits.** Split branches are signed if your git config has `commit.gpgsign` on.
 - **Any agent.** An [Agent Skill](https://agentskills.io) plus a CLI, so it works with Claude Code, Codex, Gemini CLI, Cursor, OpenCode and others.
@@ -208,6 +209,28 @@ spark-joy serve --run pr-12-related
 
 <p align="center"><img src="assets/related-across-repos.gif" width="800" alt="Linking an acme/api PR to an acme/web PR, loading both repos' PRs into one review, grouping them across PRs, and seeing each repo's package.json apart"></p>
 
+## Review in VS Code
+
+The extension in [`packages/vscode`](packages/vscode) puts the review in the editor you already use. It reads the runs in your workspace's `.spark-joy` folder directly, so it needs no `spark-joy serve`.
+
+- A **spark-joy** sidebar lists each run's chunks, or its PRs for a split or a stack, in the order you picked, with each one's files. Hover a chunk for its intent, review focus and risk.
+- Click a file to open its diff in VS Code's diff editor, or use **Open All Changes** on a chunk to scroll through every file in it at once. Each diff shows that chunk's changes on top of the chunks before it, the way `split` builds its branches.
+- Tick **Viewed** on a file, or on a whole chunk. It is the same reviewed state the app uses, so progress shows up in both.
+- The sidebar follows the run's files, so a plan your agent rewrites shows up straight away.
+
+<p align="center"><img src="assets/vscode.gif" width="800" alt="Opening the spark-joy sidebar in VS Code, opening a file's diff in a split PR, ticking Viewed, opening all of a PR's changes, then seeing the same progress in the app"></p>
+
+Install it from a VSIX for now:
+
+```sh
+cd packages/vscode
+npm install
+npm run package   # writes dist/spark-joy.vsix
+code --install-extension dist/spark-joy.vsix
+```
+
+Line notes stay in the app for now.
+
 ## Publish a review to GitLab Pages
 
 `spark-joy export --static public` writes the review app with one run baked in: a copy of the app, the run (`run.json`, with your local repo path left out) and the text of each changed file (`files.json`). Any static host can serve it, below any path, with no server behind it. It refuses a folder that isn't empty unless you pass `--force`, which writes over files but deletes nothing.
@@ -248,4 +271,5 @@ Layout:
 - `shared/`: schemas, validation and derived state, used by both the CLI and the app.
 - `src/`: the React review app.
 - `plugin/`: the skill, packaged as a Claude Code plugin.
+- `packages/vscode/`: the VS Code extension. Its tests run with `npm test`; `npm run typecheck` and `npm run package` there check and build it.
 - `test/`: Vitest, with a fixture git repo.

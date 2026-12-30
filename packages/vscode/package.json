@@ -1,0 +1,73 @@
+{
+  "name": "spark-joy-vscode",
+  "displayName": "spark-joy",
+  "description": "Review spark-joy split plans and stacked PRs inside VS Code, in its own diff editor.",
+  "version": "0.1.0",
+  "private": true,
+  "publisher": "dansyuqri",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Dansyuqri/spark-joy.git",
+    "directory": "packages/vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": ["Other"],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:.spark-joy"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        { "id": "sparkJoy", "title": "spark-joy", "icon": "media/icon.svg" }
+      ]
+    },
+    "views": {
+      "sparkJoy": [
+        { "id": "sparkJoy.reviews", "name": "Reviews" }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "sparkJoy.reviews",
+        "contents": "No spark-joy runs in this workspace yet.\nAsk your agent to \"review this PR in chunks\" or \"split my changes into smaller PRs\", or run `spark-joy extract`. Runs show up here as soon as they're written."
+      }
+    ],
+    "commands": [
+      { "command": "sparkJoy.refresh", "title": "Refresh", "category": "spark-joy", "icon": "$(refresh)" },
+      { "command": "sparkJoy.openChunk", "title": "Open All Changes", "category": "spark-joy", "icon": "$(diff-multiple)" },
+      { "command": "sparkJoy.switchOrder", "title": "Switch Review Order", "category": "spark-joy", "icon": "$(list-ordered)" },
+      { "command": "sparkJoy.openPr", "title": "Open PR in Browser", "category": "spark-joy", "icon": "$(link-external)" },
+      { "command": "sparkJoy.openFile", "title": "Open Diff", "category": "spark-joy" }
+    ],
+    "menus": {
+      "commandPalette": [
+        { "command": "sparkJoy.openChunk", "when": "false" },
+        { "command": "sparkJoy.switchOrder", "when": "false" },
+        { "command": "sparkJoy.openPr", "when": "false" },
+        { "command": "sparkJoy.openFile", "when": "false" }
+      ],
+      "view/title": [
+        { "command": "sparkJoy.refresh", "when": "view == sparkJoy.reviews", "group": "navigation" }
+      ],
+      "view/item/context": [
+        { "command": "sparkJoy.openChunk", "when": "view == sparkJoy.reviews && viewItem =~ /^chunk/", "group": "inline@1" },
+        { "command": "sparkJoy.openPr", "when": "view == sparkJoy.reviews && viewItem =~ /\\.url$/", "group": "inline@2" },
+        { "command": "sparkJoy.switchOrder", "when": "view == sparkJoy.reviews && viewItem == run.orders", "group": "inline" }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node20 --external:vscode --outfile=dist/extension.js --sourcemap --minify",
+    "typecheck": "tsc --noEmit -p .",
+    "package": "npm run build && vsce package --no-dependencies --out dist/spark-joy.vsix"
+  },
+  "devDependencies": {
+    "@types/vscode": "1.90.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2"
+  }
+}
