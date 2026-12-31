@@ -4,7 +4,7 @@ import { extract, extractStack } from "../../../cli/lib/extract";
 import { readState, writeJson } from "../../../cli/lib/runs";
 import { loadRun } from "../../../cli/lib/server";
 import { isIgnorable } from "../../../shared/derive";
-import { makeRepo, planFor, sh, stackRepo } from "../../../test/fixture";
+import { makeRepo, planFor, relatedRepo, sh, stackRepo } from "../../../test/fixture";
 import { findRuns, fileSides, runTree, setStrategy, setViewed, type ChunkEntry, type PrGroup } from "../src/model";
 
 const roots: string[] = [];
@@ -172,5 +172,41 @@ describe("stacked PRs", () => {
     expect(groups.map((g) => g.pr)).toEqual([1, 2, 3]);
     expect(groups[0]!.label).toBe("#1 PR 1");
     expect(groups.flatMap((g) => g.chunks).length).toBe(hunks.length);
+  });
+
+  it("keeps one entry per PR when a chunk spans PRs that touch the same file", async () => {
+    // Related PRs: 3 builds on 2, and both change src/app.ts.
+    const r = relatedRepo();
+    roots.push(r.dir);
+    const { paths, hunks } = await extractStack({ cwd: r.root, forge: r.forge, remote: "origin", start: 3, related: true });
+    const run = await loadRun(paths);
+    const plan = { ...run.plan!, strategies: [...run.plan!.strategies] };
+    plan.strategies.push({
+      id: "across-layers",
+      chunks: [{ id: "all", title: "All of it", intent: "Every PR.", kind: "core", hunks: hunks.map((h) => h.id), dependsOn: [], reviewFocus: [], risk: "low" }],
+    });
+    await writeJson(paths.plan, plan);
+    await setStrategy(paths, "across-layers");
+    const after = await loadRun(paths);
+    const all = chunks(runTree(after).items)[0]!;
+    const app = all.files.filter((f) => f.file === "src/app.ts");
+    expect(app.map((f) => f.pr)).toEqual([2, 3]);
+    expect(app.map((f) => f.tag)).toEqual(["#2", "#3"]);
+
+    // Each PR is diffed against what it targets: 2 against main, 3 against 2.
+    const two = await fileSides(after, "across-layers", 0, "src/app.ts", 2);
+    expect(two.left).toContain("line 5");
+    expect(two.right).toContain("changed by b");
+    const three = await fileSides(after, "across-layers", 0, "src/app.ts", 3);
+    expect(three.left).toContain("changed by b");
+    expect(three.right).toContain("changed by c");
+  });
+
+  it("tags no file in a chunk from one PR", async () => {
+    const r = stackRepo();
+    roots.push(r.dir);
+    const { paths } = await extractStack({ cwd: r.root, forge: r.forge, remote: "origin", start: 3 });
+    const cs = chunks(runTree(await loadRun(paths)).items);
+    expect(cs.flatMap((c) => c.files.map((f) => f.tag))).toEqual(cs.flatMap((c) => c.files.map(() => undefined)));
   });
 });
