@@ -37,6 +37,13 @@ const statusIcon: Record<ChunkEntry["status"], vscode.ThemeIcon> = {
   todo: new vscode.ThemeIcon("circle-large-outline"),
 };
 
+// The file in the workspace, when the diff is of this repo; runs live in
+// <repo>/.spark-joy/<run>. Another repo's PR has no file here.
+function workspaceUri(paths: RunPaths, file: FileEntry): vscode.Uri | undefined {
+  if (typeof file.pr === "string") return undefined;
+  return vscode.Uri.file(join(dirname(dirname(paths.dir)), file.file));
+}
+
 const check = (on: boolean) => (on ? vscode.TreeItemCheckboxState.Checked : vscode.TreeItemCheckboxState.Unchecked);
 
 class Reviews implements vscode.TreeDataProvider<Node>, vscode.TextDocumentContentProvider {
@@ -140,9 +147,8 @@ class Reviews implements vscode.TreeDataProvider<Node>, vscode.TextDocumentConte
         const { file, chunk, paths } = node;
         const item = new vscode.TreeItem(basename(file.file), E.None);
         const dir = dirname(file.file);
-        item.description = [dir === "." ? "" : dir, file.binary ? "binary" : `+${file.added} −${file.removed}`].filter(Boolean).join("  ");
-        // For the file-type icon; runs live in <repo>/.spark-joy/<run>.
-        item.resourceUri = vscode.Uri.file(join(dirname(dirname(paths.dir)), file.file));
+        item.description = [file.tag ?? "", dir === "." ? "" : dir, file.binary ? "binary" : `+${file.added} −${file.removed}`].filter(Boolean).join("  ");
+        item.resourceUri = workspaceUri(paths, file) ?? this.diff(node)[1];
         item.tooltip = `${file.oldFile ? `${file.oldFile} → ` : ""}${file.file} (${file.status})`;
         item.checkboxState = { state: check(file.viewed), tooltip: "Viewed" };
         item.command = { command: "sparkJoy.openFile", title: "Open diff", arguments: [node] };
@@ -209,12 +215,14 @@ export function activate(context: vscode.ExtensionContext) {
     // Every file of the chunk in one scrolling diff, like a PR's Files tab.
     vscode.commands.registerCommand("sparkJoy.openChunk", (node: Node) => {
       if (node.kind !== "chunk") return;
-      // Each entry is named by the file in the workspace, so its header reads
-      // like the repo path and opens the file.
-      const root = dirname(dirname(node.paths.dir));
-      const resources = files(node).map((f) => {
+      // Name each entry by its file in the workspace, so its header reads
+      // like the repo path and opens the file. A path two PRs share, or a
+      // file from another repo, keeps its own right-hand URI instead.
+      const all = files(node);
+      const shared = new Set(all.map((f) => f.file.file).filter((p, i, ps) => ps.indexOf(p) !== i));
+      const resources = all.map((f) => {
         const [left, right] = reviews.diff(f);
-        return [vscode.Uri.file(join(root, f.file.file)), left, right];
+        return [(!shared.has(f.file.file) && workspaceUri(f.paths, f.file)) || right, left, right];
       });
       return vscode.commands.executeCommand("vscode.changes", node.chunk.label, resources);
     }),

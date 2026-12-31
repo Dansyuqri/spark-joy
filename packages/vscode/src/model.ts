@@ -6,6 +6,7 @@ import {
   groupedByPr,
   hunkStatus,
   prRef,
+  prsOf,
   setReviewed,
   stackPr,
   strategyLabel,
@@ -26,6 +27,8 @@ export interface FileEntry {
   file: string;
   oldFile?: string;
   pr?: PrKey;
+  // The PR it is from ("#12", "other/repo#4"), set when the chunk spans PRs.
+  tag?: string;
   status: Hunk["status"];
   added: number;
   removed: number;
@@ -75,7 +78,7 @@ export async function findRuns(root: string): Promise<RunPaths[]> {
   return (await listRuns(root)).map((r) => runPaths(root, r.name));
 }
 
-function files(hs: readonly Hunk[], reviewed: ReadonlySet<string>): FileEntry[] {
+function files(meta: Run["meta"], hs: readonly Hunk[], reviewed: ReadonlySet<string>): FileEntry[] {
   const byFile = new Map<string, FileEntry>();
   for (const h of hs) {
     const key = `${h.pr ?? ""}\0${h.file}`;
@@ -89,7 +92,11 @@ function files(hs: readonly Hunk[], reviewed: ReadonlySet<string>): FileEntry[] 
     f.hunks.push(h);
     if (h.flags.includes("binary")) f.binary = true;
   }
-  for (const f of byFile.values()) f.viewed = f.hunks.every((h) => reviewed.has(h.hash));
+  const spans = prsOf(hs).length > 1;
+  for (const f of byFile.values()) {
+    f.viewed = f.hunks.every((h) => reviewed.has(h.hash));
+    if (spans && f.pr !== undefined) f.tag = prRef(meta, f.pr);
+  }
   return [...byFile.values()];
 }
 
@@ -123,7 +130,7 @@ export function runTree(run: Run): RunTree {
       ...(pr !== undefined && { pr }),
       ...(c.chunk.pr && { url: c.chunk.pr.url }),
       ...(state.chunkNotes[chunkNoteKey(view.strategy.id, c.chunk.id)] && { note: state.chunkNotes[chunkNoteKey(view.strategy.id, c.chunk.id)] }),
-      files: files(c.hunks, reviewed),
+      files: files(meta, c.hunks, reviewed),
     };
   });
   if (view.skim.length) {
@@ -135,7 +142,7 @@ export function runTree(run: Run): RunTree {
       description: "lockfiles, generated and mechanical changes",
       tooltip: "Changes to skim: lockfiles, generated files, renames and whitespace.",
       status: hunkStatus(view.skim, reviewed),
-      files: files(view.skim, reviewed),
+      files: files(meta, view.skim, reviewed),
     });
   }
 
