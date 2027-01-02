@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo } from "react";
 import {
   chunkNoteKey,
+  chunkParts,
   groupedByPr,
   prChunk,
   prRef,
@@ -32,6 +33,8 @@ interface Props {
   hunk?: string;
 }
 
+const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+
 const go = (at: number | "skim") => {
   location.hash = routeHref({ page: "review", chunk: at });
   window.scrollTo(0, 0);
@@ -57,6 +60,7 @@ export function ReviewPage({ data, plan, view, state, update, at, file, hunk }: 
   const links = useMemo(() => mergeLinks(data.links, plan.links), [data.links, plan.links]);
   const related = useMemo(() => fileLinks(hunks, view, links), [hunks, view, links]);
   const symbols = useMemo(() => symbolTargets(hunks, view, links), [hunks, view, links]);
+  const parts = useMemo(() => (current ? chunkParts(current.chunk) : undefined), [current]);
   const noteKey = current ? chunkNoteKey(view.strategy.id, current.chunk.id) : `${view.strategy.id}/skim`;
 
   const prev = index === "skim" ? count - 1 : index > 0 ? index - 1 : undefined;
@@ -180,6 +184,28 @@ export function ReviewPage({ data, plan, view, state, update, at, file, hunk }: 
               </p>
             )
           )}
+          {current?.chunk.why && (
+            <p className="why">
+              <span className="label">Why</span> <Text>{current.chunk.why}</Text>
+            </p>
+          )}
+          {current && (current.chunk.parts?.length ?? 0) > 0 && (
+            // What each part of the chunk changes; each links to its first hunk.
+            <ol className="parts">
+              {current.chunk.parts!.map((part, n) => {
+                const first = hunks.find((h) => part.hunks.includes(h.id));
+                const files = [...new Set(hunks.filter((h) => part.hunks.includes(h.id)).map((h) => baseName(h.file)))];
+                return (
+                  <li key={n}>
+                    <a href={first ? routeHref({ page: "review", chunk: index as number, file: first.file, hunk: first.id }) : undefined}>
+                      <span className="part-n">{n + 1}</span> <Text>{part.what}</Text>
+                    </a>
+                    <span className="muted small"> {files.join(", ")}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
           {pr && (
             // The PR this chunk is from, and its own description.
             <details className="description">
@@ -218,6 +244,7 @@ export function ReviewPage({ data, plan, view, state, update, at, file, hunk }: 
           collapsed={index === "skim"}
           unit={unitName(plan, data.meta)}
           prLabel={data.meta.stack ? (n) => prRef(data.meta, n) : undefined}
+          parts={parts}
         />
 
         <footer className="chunk-foot">

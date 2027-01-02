@@ -102,10 +102,21 @@ export type Meta = z.infer<typeof Meta>;
 export const ChunkKind = z.enum(["core", "test", "mechanical"]);
 export const Risk = z.enum(["low", "med", "high"]);
 
+// A group of a chunk's hunks and what they change, so the reviewer knows which
+// part of the chunk does what.
+export const ChunkPart = z.object({
+  hunks: z.array(z.string()).min(1),
+  what: z.string().min(1),
+});
+export type ChunkPart = z.infer<typeof ChunkPart>;
+
 export const Chunk = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   intent: z.string().min(1),
+  // Why the chunk exists, from the PR's description or the docs it changes.
+  why: z.string().min(1).optional(),
+  parts: z.array(ChunkPart).optional(),
   kind: ChunkKind.default("core"),
   hunks: z.array(z.string()),
   dependsOn: z.array(z.string()).default([]),

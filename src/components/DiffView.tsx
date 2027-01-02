@@ -29,6 +29,8 @@ interface Props {
   unit?: string;
   // Stack mode: names a PR, e.g. "#12", for files of a chunk that spans PRs.
   prLabel?: (n: PrKey) => string;
+  // The chunk's part each hunk is in, and what that part changes.
+  parts?: ReadonlyMap<string, { n: number; what: string }>;
 }
 
 // In a stack, `pr` says which PR's version of the file the line is in.
@@ -110,7 +112,7 @@ function RelatedRow({ links }: { links: FileLinks }) {
   );
 }
 
-export function DiffView({ hunks, allHunks, chunkOf, related, symbols, notes, onAdd, onEdit, onDelete, reviewed, onViewed, collapsed, unit = "chunk", prLabel }: Props) {
+export function DiffView({ hunks, allHunks, chunkOf, related, symbols, notes, onAdd, onEdit, onDelete, reviewed, onViewed, collapsed, unit = "chunk", prLabel, parts }: Props) {
   const [composing, setComposing] = useState<Anchor>();
   const [texts, setTexts] = useState<Record<string, FileText>>({});
   // Lines revealed in each gap, from its top and from its bottom.
@@ -205,6 +207,16 @@ export function DiffView({ hunks, allHunks, chunkOf, related, symbols, notes, on
     if (last?.file === h.file && last.hunks[0]!.pr === h.pr) last.hunks.push(h);
     else files.push({ file: h.file, hunks: [h] });
   }
+
+  // The part of the last hunk shown above segment `si`, so a part is named once
+  // for a run of its hunks.
+  const partBefore = (segs: FileSegment[], si: number) => {
+    for (let i = si - 1; i >= 0; i--) {
+      const x = segs[i]!;
+      if (x.kind === "hunk") return parts?.get(x.hunk.id);
+    }
+    return undefined;
+  };
 
   // A chunk across a stack's PRs shows a file once per PR, each tagged with its PR.
   const mixed = new Set(hunks.map((h) => h.pr)).size > 1;
@@ -309,6 +321,13 @@ export function DiffView({ hunks, allHunks, chunkOf, related, symbols, notes, on
                     </tr>
                   ) : (
                   <Fragment key={seg.hunk.id}>
+                    {parts?.get(seg.hunk.id) && parts.get(seg.hunk.id)!.n !== partBefore(segments, si)?.n && (
+                      <tr className="part-row">
+                        <td colSpan={3}>
+                          <span className="part-n">{parts.get(seg.hunk.id)!.n}</span> {parts.get(seg.hunk.id)!.what}
+                        </td>
+                      </tr>
+                    )}
                     <tr className="hunk-header" id={`hunk-${seg.hunk.id}`}>
                       <td colSpan={3}>
                         <span className="hid">{seg.hunk.id}</span> {seg.hunk.header}

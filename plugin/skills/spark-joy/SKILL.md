@@ -40,10 +40,11 @@ Every hunk gets an id (`h001`; pieces of a split hunk are `h012.1`). Hunks flagg
 ## 2. Read
 
 ```
+spark-joy context          # the PR's description and the docs the diff changes; --pr <n> if it can't find this branch's PR
 spark-joy show h001..h015 | show h007 h012 | show --file src/api.ts
 ```
 
-Read in batches, never the whole diff at once. Open surrounding source files when you need context.
+Start with `context`: the author's description and any docs in the PR (design notes, ADRs, READMEs) say why the change exists. Read the docs it lists. If it can't reach the forge, carry on from the docs and the code. Then read the hunks in batches, never the whole diff at once. Open surrounding source files when you need context.
 
 ## 3. Agree risk with the user
 
@@ -72,7 +73,11 @@ spark-joy rubric
   "strategies": [
     { "id": "layers", "chunks": [
       { "id": "schema", "title": "Invitations table", "intent": "Pending invites; everything reads this.",
-        "hunks": ["h004", "h005"], "risk": "med", "riskReason": "New table on hot query path",
+        "why": "Invites must outlive the email; the description asks for 7-day expiry.",
+        "hunks": ["h004", "h005"],
+        "parts": [{ "hunks": ["h004"], "what": "Table with unique (team_id, email)" },
+                  { "hunks": ["h005"], "what": "Nightly job drops expired invites" }],
+        "risk": "med", "riskReason": "New table on hot query path",
         "reviewFocus": ["Unique (team_id, email) blocks re-invites?"] }
     ]},
     { "id": "features", "chunks": [] }
@@ -89,6 +94,8 @@ spark-joy rubric
 | title, chunk title | 5 |
 | overview | 15 |
 | intent | 10 |
+| why | 15 |
+| part what | 10 |
 | reviewFocus | 2 items × 8 |
 | feature title / description | 4 / 8 |
 | link label | 3 |
@@ -100,6 +107,8 @@ spark-joy rubric
 - No openers or filler: ~~"This chunk introduces various…"~~.
 - Cut every word that doesn't change the meaning.
 - `title` names the area. `intent` says what the change achieves. Both are required, even when it feels obvious.
+- `why` says why the chunk exists: the problem or goal it serves, taken from the PR description or its docs. Give every `core` chunk one. When the author gives no reason, infer it from the code and keep it plain.
+- `parts` say which hunks of the chunk do what: group the hunks by what they change and name each group in `what`, e.g. "Parses the --pr flag", "Tests the offline fallback". Give a chunk parts when its hunks do more than one thing; each hunk in at most one part.
 - `reviewFocus` is a question naming what could break, e.g. ~~"Quoted paths"~~ → "Quoted paths with spaces parsed right?". Omit it when nothing is risky.
 
 `validate` rejects contrasts (", not", "rather than", "instead of"), openers and filler words.
@@ -188,7 +197,7 @@ Read the hunks as in step 2 and agree risk as in step 3, then write the plan wit
 - Each chunk is one PR, stacked in order: PR 2 is built on PR 1.
 - Every hunk goes in a PR, lockfiles included: put each with the change that needs it. There is no skim.
 - Each PR must build and pass tests on top of the earlier ones. Never split a function from its callers' update.
-- Same word limits and chunk sizes. The title and intent become the commit message and PR text.
+- Same word limits and chunk sizes. The title and intent become the commit message and PR text; `why` and `parts`, when given, go in the PR text too.
 - Branches default to `<branch>-split/<n>-<title>`; set `"branch"` on a chunk to override.
 
 Then:
@@ -217,6 +226,7 @@ It fetches each PR's head, diffs it against the PR below it, and writes the plan
 - Chunks go PR by PR, bottom first; a PR's chunks stay together. A PR of 300 lines or less is one chunk.
 - No `skim`: put mechanical hunks in a `mechanical` chunk of their PR.
 - Leave the `stack` strategy as written. Features may span PRs.
+- Take each chunk's `why` from its PR's description (`spark-joy context --run <run>` prints them all), and give it `parts` as in step 4.
 
 Validate, then `spark-joy serve --run <run>` in the background as in step 6. Re-importing keeps your additions while the PRs are unchanged; if it warns they changed, plan `layers` and `features` again. To post the reviewer's notes, see [step 7](#7-post-the-reviewers-notes-only-when-asked).
 

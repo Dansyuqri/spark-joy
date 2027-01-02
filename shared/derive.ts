@@ -92,6 +92,11 @@ export const prsOf = (hs: readonly Hunk[]): PrKey[] => [...new Set(hs.flatMap((h
 
 export const chunkNoteKey = (strategyId: string, chunkId: string): string => `${strategyId}/${chunkId}`;
 
+// Each hunk's part of its chunk, numbered from 1, with what that part changes.
+export function chunkParts(c: Chunk): Map<string, { n: number; what: string }> {
+  return new Map((c.parts ?? []).flatMap((part, i) => part.hunks.map((id) => [id, { n: i + 1, what: part.what }] as const)));
+}
+
 export interface ChunkView {
   chunk: Chunk;
   index: number;

@@ -8,7 +8,7 @@ import { RUBRIC_FILE, type PrKey } from "../shared/schema";
 import { validatePlan } from "../shared/validate";
 import { gitlabDraftNotes, reviewPayload, stackDraftNotes, stackReviews, type DraftNote, type ReviewPayload, type StackTarget } from "./lib/comments";
 import { extract, extractStack } from "./lib/extract";
-import { cliForge, cloneUrl, parsePrArg, parsePrRef, parseRemote, refLabel, refName, relatedLine, relatedRefs, sameRepo, type Forge, type ForgeKind, type Remote } from "./lib/forge";
+import { cliForge, cloneUrl, parsePrArg, parsePrRef, parseRemote, prName, refLabel, refName, relatedLine, relatedRefs, sameRepo, type Forge, type ForgeKind, type Remote } from "./lib/forge";
 import { exportMarkdown } from "../shared/export";
 import { describeMeta, expandIds, formatLinks, outline, showFile, showHunks } from "./lib/format";
 import * as g from "./lib/git";
@@ -18,6 +18,7 @@ import { readHunks, readLinks, readMeta, readPlanRaw, readState, resolveRun, sta
 import { formatRubric, readRubric } from "./lib/rubric";
 import { joinHub } from "./lib/hub";
 import { exportStatic } from "./lib/static";
+import { formatContext, runContext } from "./lib/context";
 import { buildStack, checkStack, createBranches, prsMarkdown } from "./lib/stack";
 
 const PKG_ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -44,6 +45,10 @@ Commands:
       --prs <a,b,c>     Exactly these PRs instead of following links
       --remote, --forge As for stack
   link <pr> <prs...>    Add "Relates to #b, other/repo#c" to the first PR's description, so \`related\` finds them
+      --remote, --forge As for stack
+  context               The PR's description (each PR's, in a stack) and the docs the diff changes,
+                        for saying why each chunk exists. Finds this branch's open PR through gh or glab
+      --pr <n>          The PR or MR to read (default: the open one for this branch)
       --remote, --forge As for stack
   status                Where the run stands and what to do next
   outline               Compact per-file, per-hunk overview of the diff
@@ -233,6 +238,26 @@ export async function main(argv: string[], cwd = process.cwd(), deps: Deps = {})
         console.log(`${label}  added "${line}" to its description  ${pr!.url}`);
       }
       console.log(formatNext([{ cmd: `related ${refName(remote, first).replace(/^[#!]/, "")}`, why: "load them all into one review" }]));
+      return 0;
+    }
+
+    case "context": {
+      const p = await run(cwd, values.run);
+      const meta = await readMeta(p);
+      const find = async () => {
+        const { remote } = await repoRemote(cwd, values.remote, values.forge);
+        const forge = makeForge(remote);
+        let pr = values.pr ? await forge.get(parsePrArg(values.pr, remote)) : undefined;
+        if (!pr) {
+          const open = (await forge.listOpen()).filter((x) => x.head === meta.branch);
+          if (open.length !== 1)
+            throw new Error(open.length ? `${open.length} open PRs for ${meta.branch}; pass --pr` : `no open PR for ${meta.branch}; pass --pr`);
+          pr = open[0]!;
+        }
+        return { name: prName(remote.forge, pr.number), title: pr.title, url: pr.url, body: pr.body };
+      };
+      console.log(formatContext(await runContext(p, meta, await readHunks(p), find)));
+      await printNext(p);
       return 0;
     }
 

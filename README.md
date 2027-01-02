@@ -52,6 +52,7 @@ More in [Review related PRs](#review-related-prs).
 
 ## Additional features
 
+- **Why and what, per chunk.** The agent reads the PR's description and any docs in the PR, then gives each chunk a **Why** (the reason it exists) and splits it into numbered parts that say **what** each group of hunks changes. The diff names each part above its hunks.
 - **Stacked PRs.** Load a stack someone already opened on GitHub or GitLab and review it PR by PR. See [Review stacked PRs](#review-stacked-prs).
 - **Across chunks / Across PRs.** See one file's diff in every chunk or PR side by side, in order.
 - **Map.** Chunks as a graph. Click one to see how its files' diffs link; click a file to review it.
@@ -134,6 +135,7 @@ Every command ends with a `next:` line saying what comes next: a command to run,
 | `spark-joy stack <pr> \| --prs a,b,c` | Load existing stacked PRs or MRs into a run, one chunk per PR (the agent can break big ones up) |
 | `spark-joy related <pr> \| --prs a,b,c` | Load a PR and every PR it relates to ("Relates to" links, both ways) into one run, each against its own base |
 | `spark-joy link <pr> <prs…>` | Add a "Relates to" line naming the other PRs to the first PR's description |
+| `spark-joy context [--pr n]` | The PR's description (each PR's, for a stack) and the docs the diff changes, for the agent to say why each chunk exists |
 | `spark-joy status` | Where a run stands, and the `next:` step |
 | `spark-joy outline` | Compact list of every file and hunk with sizes and flags |
 | `spark-joy show <ids…> \| --file <path>` | Print hunks in full; accepts ranges like `h003..h010` |

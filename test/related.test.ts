@@ -147,7 +147,7 @@ describe("grouping related PRs across PRs", () => {
     const r = await extractStack({ cwd: root, forge, remote: "origin", start: 1, related: true });
     const raw = (await readPlanRaw(r.paths)) as Plan;
     const ids = (n: number) => r.hunks.filter((h) => h.pr === n).map((h) => h.id);
-    const chunk = (id: string, title: string, hunks: string[]) => ({ id, title, intent: "Does it.", kind: "core" as const, hunks, dependsOn: [], reviewFocus: [], risk: "low" as const });
+    const chunk = (id: string, title: string, hunks: string[]) => ({ id, title, intent: "Does it.", why: "Callers need it.", kind: "core" as const, hunks, dependsOn: [], reviewFocus: [], risk: "low" as const });
     const plan: Plan = {
       ...raw,
       strategies: [

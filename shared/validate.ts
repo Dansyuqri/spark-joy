@@ -19,6 +19,8 @@ export const BUDGET = {
   featureDescription: 8,
   linkLabel: 3,
   riskReason: 8,
+  why: 15,
+  partWhat: 10,
 } as const;
 
 // Phrases that add words without adding meaning: contrasts with what the code
@@ -138,6 +140,9 @@ export function validatePlan(raw: unknown, hunks: readonly Hunk[], budget = CHUN
       if (!whole) {
         tooLong(cw, "title", c.title, BUDGET.chunkTitle);
         tooLong(cw, "intent", c.intent, BUDGET.intent);
+        tooLong(cw, "why", c.why, BUDGET.why);
+        if (c.why === undefined && c.kind === "core" && plan.mode !== "split")
+          warn(cw, "no why; say why this chunk exists, from the PR's description or docs (`spark-joy context`)");
       }
       if (c.risk === "low") {
         if (c.riskReason) warn(cw, "riskReason on a low-risk chunk; drop it");
@@ -170,6 +175,19 @@ export function validatePlan(raw: unknown, hunks: readonly Hunk[], budget = CHUN
           lastPr = at;
         }
       }
+      // Parts say what each group of the chunk's hunks changes.
+      const inChunk = new Set(c.hunks);
+      const inPart = new Map<string, number>();
+      (c.parts ?? []).forEach((part, n) => {
+        const pw = `${cw} / part ${n + 1}`;
+        tooLong(pw, "what", part.what, BUDGET.partWhat);
+        for (const id of part.hunks) {
+          if (!inChunk.has(id)) error(pw, `hunk ${id} is not in this chunk`);
+          else if (inPart.has(id)) error(pw, `hunk ${id} is already in part ${inPart.get(id)! + 1}`);
+          else inPart.set(id, n);
+        }
+      });
+
       const size = changedLines(hs);
       if (size > budget && !whole) warn(cw, `${size} changed lines exceeds the ${budget}-line budget; consider splitting`);
 

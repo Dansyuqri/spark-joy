@@ -146,6 +146,16 @@ describe("plan, review and export", () => {
     expect(md).toMatch(/^- \[ \] Skim \(\d+ hunks\)$/m);
   });
 
+  it("puts each chunk's why and parts in review.md", async () => {
+    const p = runPaths(root, "feature");
+    const plan = validatePlan(planFor(hunks), hunks).plan!;
+    const core = plan.strategies[0]!.chunks[0]!;
+    core.why = "Dashboard needs the new values.";
+    core.parts = [{ hunks: core.hunks.slice(0, 1), what: "Changes f3's value" }];
+    const md = exportMarkdown(await readMeta(p), hunks, plan, emptyState());
+    expect(md).toMatch(/^- \[ \] 1\. Core .*\n {2}Why: Dashboard needs the new values\.\n {2}1\. Changes f3's value\n- \[ \] 2\. Rest/m);
+  });
+
   it("turns the reviewer's notes into a pending GitHub review, word for word", async () => {
     const p = runPaths(root, "feature");
     const meta = await readMeta(p);

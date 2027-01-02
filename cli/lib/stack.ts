@@ -289,6 +289,8 @@ export function prsMarkdown(meta: Meta, stack: Stack): string {
     out.push(`## ${pr.n}. ${c.title}`, "");
     out.push(`\`${pr.branch}\` → \`${i === 0 ? target : stack.prs[i - 1]!.branch}\` · ${pr.lines} lines`, "");
     out.push(c.intent, "");
+    if (c.why) out.push(`**Why:** ${c.why}`, "");
+    if (c.parts?.length) out.push("**What changed:**", "", ...c.parts.map((part) => `- ${part.what}`), "");
     if (c.risk !== "low") out.push(`**${c.risk === "high" ? "High" : "Medium"} risk:** ${c.riskReason ?? "unexplained"}`, "");
     for (const q of c.reviewFocus) out.push(`- ${q}`);
     if (c.reviewFocus.length) out.push("");
