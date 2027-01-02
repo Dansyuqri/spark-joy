@@ -4,7 +4,7 @@ import { repoRoot } from "../../../cli/lib/git";
 import type { RunPaths } from "../../../cli/lib/runs";
 import { loadRun } from "../../../cli/lib/server";
 import type { PrKey } from "../../../shared/schema";
-import { fileSides, findRuns, pathsOf, runTree, setStrategy, setViewed, type ChunkEntry, type FileEntry, type PrGroup, type Run, type RunTree } from "./model";
+import { fileSides, findRuns, nextSteps, pathsOf, runTree, setStrategy, setViewed, stepAction, type ChunkEntry, type FileEntry, type PrGroup, type Run, type RunTree } from "./model";
 
 const SCHEME = "spark-joy";
 
@@ -13,7 +13,19 @@ type Node =
   | { kind: "group"; paths: RunPaths; tree: RunTree; group: PrGroup }
   | { kind: "chunk"; paths: RunPaths; tree: RunTree; chunk: ChunkEntry }
   | { kind: "file"; paths: RunPaths; tree: RunTree; chunk: ChunkEntry; file: FileEntry }
+  | { kind: "next"; paths: RunPaths; root: string; action: ReturnType<typeof stepAction> }
   | { kind: "info"; label: string; icon: string; tooltip?: string };
+
+// The CLI as the user set it, e.g. "npx @dansyuqri/spark-joy".
+const cli = () => vscode.workspace.getConfiguration("sparkJoy").get<string>("command")?.trim() || "spark-joy";
+
+// One terminal per repo, reused, so each command's output and its next: line
+// stay in view.
+function terminal(root: string): vscode.Terminal {
+  const name = `spark-joy: ${basename(root)}`;
+  const open = vscode.window.terminals.find((t) => t.name === name && t.exitStatus === undefined);
+  return open ?? vscode.window.createTerminal({ name, cwd: root });
+}
 
 // What a diff side shows, carried in its URI so VS Code can ask for it again.
 interface Side {
@@ -55,8 +67,23 @@ class Reviews implements vscode.TreeDataProvider<Node>, vscode.TextDocumentConte
 
   refresh() {
     this.runs.clear();
+    this.steps.clear();
     this.changed.fire(undefined);
     for (const doc of vscode.workspace.textDocuments) if (doc.uri.scheme === SCHEME) this.docChanged.fire(doc.uri);
+  }
+
+  private steps = new Map<string, Promise<Node[]>>();
+
+  next(paths: RunPaths, root: string): Promise<Node[]> {
+    let n = this.steps.get(paths.dir);
+    if (!n) {
+      n = nextSteps(paths).then(
+        (steps) => steps.map((s): Node => ({ kind: "next", paths, root, action: stepAction(s, cli()) })),
+        () => [],
+      );
+      this.steps.set(paths.dir, n);
+    }
+    return n;
   }
 
   run(paths: RunPaths): Promise<Run> {
@@ -88,9 +115,8 @@ class Reviews implements vscode.TreeDataProvider<Node>, vscode.TextDocumentConte
     }
     const { kind } = node;
     if (kind === "run") {
-      const { paths, tree } = node;
-      const info: Node[] = [];
-      if (!tree.hasPlan) info.push({ kind: "info", label: "No plan yet: ask your agent to plan this run", icon: "info" });
+      const { paths, tree, run } = node;
+      const info: Node[] = await this.next(paths, run.meta.repoRoot);
       for (const i of tree.issues.filter((i) => i.level === "error"))
         info.push({ kind: "info", label: `${i.where}: ${i.message}`, icon: "error", tooltip: "Run `spark-joy validate` for details." });
       return [
@@ -110,6 +136,20 @@ class Reviews implements vscode.TreeDataProvider<Node>, vscode.TextDocumentConte
         const item = new vscode.TreeItem(node.label, E.None);
         item.iconPath = new vscode.ThemeIcon(node.icon);
         item.tooltip = node.tooltip;
+        return item;
+      }
+      case "next": {
+        const { action } = node;
+        const item = new vscode.TreeItem(action.label, E.None);
+        item.iconPath = new vscode.ThemeIcon(action.kind === "cmd" ? "play" : "sparkle", new vscode.ThemeColor("charts.blue"));
+        item.description = action.why;
+        item.tooltip =
+          action.kind === "cmd"
+            ? `Runs \`${action.text}\` in the spark-joy terminal`
+            : "Copies this for your agent: paste it into Claude Code, or whichever agent you use";
+        item.command = { command: action.kind === "cmd" ? "sparkJoy.runStep" : "sparkJoy.copyStep", title: action.label, arguments: [node] };
+        item.contextValue = `next.${action.kind}`;
+        item.id = `${node.paths.dir}\0next\0${action.text}`;
         return item;
       }
       case "run": {
@@ -187,7 +227,7 @@ export function activate(context: vscode.ExtensionContext) {
     clearTimeout(timer);
     timer = setTimeout(() => reviews.refresh(), 150);
   };
-  const watcher = vscode.workspace.createFileSystemWatcher("**/.spark-joy/**/*.json");
+  const watcher = vscode.workspace.createFileSystemWatcher("**/.spark-joy/**/*.{json,md}");
   watcher.onDidChange(soon);
   watcher.onDidCreate(soon);
   watcher.onDidDelete(soon);
@@ -235,6 +275,17 @@ export function activate(context: vscode.ExtensionContext) {
       if (!pick || pick.id === node.tree.strategyId) return;
       await setStrategy(node.paths, pick.id);
       reviews.refresh();
+    }),
+    vscode.commands.registerCommand("sparkJoy.runStep", (node: Node) => {
+      if (node.kind !== "next" || node.action.kind !== "cmd") return;
+      const t = terminal(node.root);
+      t.show();
+      t.sendText(node.action.text);
+    }),
+    vscode.commands.registerCommand("sparkJoy.copyStep", async (node: Node) => {
+      if (node.kind !== "next") return;
+      await vscode.env.clipboard.writeText(node.action.text);
+      vscode.window.showInformationMessage(`Copied "${node.action.text}". Paste it to your agent.`);
     }),
     vscode.commands.registerCommand("sparkJoy.openPr", (node: Node) => {
       const url = node.kind === "chunk" ? node.chunk.url : node.kind === "group" ? node.group.url : undefined;

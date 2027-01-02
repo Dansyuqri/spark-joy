@@ -5,7 +5,8 @@ import { readState, writeJson } from "../../../cli/lib/runs";
 import { loadRun } from "../../../cli/lib/server";
 import { isIgnorable } from "../../../shared/derive";
 import { makeRepo, planFor, relatedRepo, sh, stackRepo } from "../../../test/fixture";
-import { findRuns, fileSides, runTree, setStrategy, setViewed, type ChunkEntry, type PrGroup } from "../src/model";
+import { emptyState } from "../../../shared/schema";
+import { findRuns, fileSides, nextSteps, runTree, setStrategy, setViewed, stepAction, type ChunkEntry, type PrGroup } from "../src/model";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -210,3 +211,31 @@ describe("stacked PRs", () => {
     expect(cs.flatMap((c) => c.files.map((f) => f.tag))).toEqual(cs.flatMap((c) => c.files.map(() => undefined)));
   });
 });
+
+describe("nextSteps", () => {
+  it("gives the CLI's next step, leaving out opening the review app", async () => {
+    const root = makeRepo();
+    roots.push(root);
+    const { hunks, paths } = await extract({ cwd: root, base: "main" });
+    expect(await nextSteps(paths)).toEqual([{ ask: `/spark-joy plan ${paths.name}` }]);
+    await writeJson(paths.plan, planFor(hunks));
+    expect(await nextSteps(paths)).toEqual([]);
+    const state = emptyState();
+    state.lineNotes.push({ id: "n", file: hunks[0]!.file, side: "new", line: 1, text: "Hm", at: "" });
+    await writeJson(paths.state, state);
+    expect((await nextSteps(paths)).map((s) => ("cmd" in s ? s.cmd : s.ask))).toEqual([`comments --post --run ${paths.name}`]);
+  });
+});
+
+describe("stepAction", () => {
+  it("runs commands through the configured CLI and copies lines for the agent", () => {
+    expect(stepAction({ cmd: "split --run x", why: "dry run" }, "npx @dansyuqri/spark-joy")).toEqual({
+      label: "Run: spark-joy split --run x",
+      kind: "cmd",
+      text: "npx @dansyuqri/spark-joy split --run x",
+      why: "dry run",
+    });
+    expect(stepAction({ ask: "/spark-joy plan x" }, "spark-joy")).toEqual({ label: "Ask your agent: /spark-joy plan x", kind: "ask", text: "/spark-joy plan x" });
+  });
+});
+
