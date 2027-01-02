@@ -2,7 +2,8 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    # v1.2.3 only: vscode-v* tags release the VS Code extension instead.
+    tags: ["v[0-9]*"]
   # Run from the Actions tab: bumps the version, pushes the tag, publishes, then opens a PR
   # that brings the bump to main. Nothing is pushed to main, so branch rules don't block it.
   workflow_dispatch:
