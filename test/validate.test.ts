@@ -26,6 +26,7 @@ const chunk = (id: string, hs: string[], dependsOn: string[] = []) => ({
   id,
   title: id,
   intent: "does things",
+  why: "Callers need it.",
   hunks: hs,
   dependsOn,
 });
@@ -287,5 +288,40 @@ describe("risk reasons", () => {
 
   it("warns about a reason on a low-risk chunk", () => {
     expect(warnings(validatePlan(risky({ riskReason: "Touches auth" }), hunks))).toContain("riskReason on a low-risk chunk; drop it");
+  });
+});
+
+describe("why and parts", () => {
+  const layers = (chunks: unknown[]) => plan({ strategies: [{ id: "layers", chunks }, plan().strategies[1]] });
+
+  it("accepts a why and parts that group the chunk's own hunks", () => {
+    const b = { ...chunk("b", ["h002", "h003"], ["a"]), parts: [{ hunks: ["h002"], what: "Parses the flag" }, { hunks: ["h003"], what: "Wires it in" }] };
+    expect(validatePlan(layers([chunk("a", ["h001"]), b]), hunks).issues).toEqual([]);
+  });
+
+  it("warns when a core chunk has no why, outside split mode", () => {
+    const { why: _, ...bare } = chunk("a", ["h001"]);
+    const r = validatePlan(layers([bare, chunk("b", ["h002", "h003"], ["a"])]), hunks);
+    expect(warnings(r)).toEqual(["no why; say why this chunk exists, from the PR's description or docs (`spark-joy context`)"]);
+    expect(warnings(validatePlan(layers([{ ...bare, kind: "test" }, chunk("b", ["h002", "h003"])]), hunks))).toEqual([]);
+    const split = { mode: "split", strategies: [{ id: "split", chunks: [{ ...bare, hunks: ["h001", "h002", "h003", "h004"] }] }] };
+    expect(warnings(validatePlan(split, hunks))).toEqual([]);
+  });
+
+  it("keeps whys and parts short, and parts inside their chunk", () => {
+    const long = { ...chunk("a", ["h001"]), why: Array(BUDGET.why + 1).fill("w").join(" ") };
+    const b = {
+      ...chunk("b", ["h002", "h003"]),
+      parts: [
+        { hunks: ["h002", "h001"], what: "Parses it" },
+        { hunks: ["h002"], what: Array(BUDGET.partWhat + 1).fill("w").join(" ") },
+      ],
+    };
+    expect(errors(validatePlan(layers([long, b]), hunks))).toEqual([
+      `why is ${BUDGET.why + 1} words; max ${BUDGET.why}`,
+      "hunk h001 is not in this chunk",
+      `what is ${BUDGET.partWhat + 1} words; max ${BUDGET.partWhat}`,
+      "hunk h002 is already in part 1",
+    ]);
   });
 });

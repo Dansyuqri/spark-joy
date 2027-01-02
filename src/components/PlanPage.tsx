@@ -65,7 +65,7 @@ export function PlanPage({ data, plan, state, update }: Props) {
                       <li>
                         <StatusIcon status={hunkStatus(c.hunks, reviewed)} />
                         <span className="n">{c.index + 1}</span>
-                        <span className="title">
+                        <span className="title" title={c.chunk.why}>
                           {c.chunk.title}
                           {!grouped && (c.chunk.pr ? <PrLink meta={data.meta} chunk={c.chunk} /> : <PrLinks meta={data.meta} plan={plan} hunks={c.hunks} />)}
                           {split && (plan.mode === "split" || s.id === "stack") && <code className="branch">{branchName(prefix, c.index + 1, c.chunk)}</code>}

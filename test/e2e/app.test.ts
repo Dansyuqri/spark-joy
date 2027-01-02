@@ -143,6 +143,27 @@ describe("review app", () => {
     await page.screenshot({ path: process.env.SHOT ?? "/dev/null" }).catch(() => {});
   });
 
+  it("says why a chunk exists and what each of its parts changes", async () => {
+    const { hunks, paths } = await extract({ cwd: root, base: "main" });
+    const plan = planFor(hunks);
+    const core = plan.strategies[0]!.chunks[0]!;
+    const [first, ...rest] = core.hunks;
+    const withParts = { ...core, why: "Dashboard needs the new values.", parts: [{ hunks: [first!], what: "Changes f3's value" }, { hunks: rest, what: "Adds the helpers" }] };
+    await writeJson(paths.plan, { ...plan, strategies: [{ ...plan.strategies[0]!, chunks: [withParts, ...plan.strategies[0]!.chunks.slice(1)] }, plan.strategies[1]] });
+    try {
+      await page.goto(`${server.url}/#/review/0`);
+      await page.reload();
+      await page.locator(".chunk-head .why", { hasText: "Dashboard needs the new values." }).waitFor();
+      await page.locator(".chunk-head .parts li", { hasText: "Changes f3's value" }).waitFor();
+      // An earlier test marked these files viewed, which collapses them.
+      await page.locator(".diff .part-row", { hasText: "Adds the helpers" }).first().waitFor({ state: "attached" });
+      await page.locator(".chunk-head .parts a", { hasText: "Adds the helpers" }).click();
+      expect(new URLSearchParams(new URL(page.url()).hash.split("?")[1]).get("hunk")).toBe(rest[0]);
+    } finally {
+      await writeJson(paths.plan, plan);
+    }
+  });
+
   it("expands context around hunks and shows whole files", async () => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

@@ -48,6 +48,8 @@ export function exportMarkdown(meta: Meta, hunks: readonly Hunk[], plan: Plan, s
     const changed = status === "partial" ? " · changed since review" : "";
     const risk = c.chunk.risk !== "low" ? ` · ${c.chunk.risk}: ${c.chunk.riskReason ?? "unexplained"}` : "";
     out.push(`- ${MARK[status]} ${c.index + 1}. ${c.chunk.title} (${c.size})${risk}${changed}`);
+    if (c.chunk.why) out.push(`  Why: ${c.chunk.why}`);
+    for (const [i, part] of (c.chunk.parts ?? []).entries()) out.push(`  ${i + 1}. ${part.what}`);
     const note = state.chunkNotes[chunkNoteKey(view.strategy.id, c.chunk.id)]?.trim();
     if (note) out.push(...note.split("\n").map((l) => `  > ${l}`));
     for (const n of notesInHunks(c.hunks, state.lineNotes))
