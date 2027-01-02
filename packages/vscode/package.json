@@ -6,6 +6,7 @@
   "private": true,
   "publisher": "dansyuqri",
   "license": "MIT",
+  "icon": "media/icon.png",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Dansyuqri/spark-joy.git",
@@ -14,7 +15,19 @@
   "engines": {
     "vscode": "^1.90.0"
   },
-  "categories": ["Other"],
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "keywords": [
+    "code review",
+    "pull request",
+    "merge request",
+    "stacked PRs",
+    "diff",
+    "github",
+    "gitlab"
+  ],
   "main": "./dist/extension.js",
   "activationEvents": [
     "workspaceContains:.spark-joy"
@@ -22,12 +35,19 @@
   "contributes": {
     "viewsContainers": {
       "activitybar": [
-        { "id": "sparkJoy", "title": "spark-joy", "icon": "media/icon.svg" }
+        {
+          "id": "sparkJoy",
+          "title": "spark-joy",
+          "icon": "media/icon.svg"
+        }
       ]
     },
     "views": {
       "sparkJoy": [
-        { "id": "sparkJoy.reviews", "name": "Reviews" }
+        {
+          "id": "sparkJoy.reviews",
+          "name": "Reviews"
+        }
       ]
     },
     "viewsWelcome": [
@@ -37,26 +57,78 @@
       }
     ],
     "commands": [
-      { "command": "sparkJoy.refresh", "title": "Refresh", "category": "spark-joy", "icon": "$(refresh)" },
-      { "command": "sparkJoy.openChunk", "title": "Open All Changes", "category": "spark-joy", "icon": "$(diff-multiple)" },
-      { "command": "sparkJoy.switchOrder", "title": "Switch Review Order", "category": "spark-joy", "icon": "$(list-ordered)" },
-      { "command": "sparkJoy.openPr", "title": "Open PR in Browser", "category": "spark-joy", "icon": "$(link-external)" },
-      { "command": "sparkJoy.openFile", "title": "Open Diff", "category": "spark-joy" }
+      {
+        "command": "sparkJoy.refresh",
+        "title": "Refresh",
+        "category": "spark-joy",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "sparkJoy.openChunk",
+        "title": "Open All Changes",
+        "category": "spark-joy",
+        "icon": "$(diff-multiple)"
+      },
+      {
+        "command": "sparkJoy.switchOrder",
+        "title": "Switch Review Order",
+        "category": "spark-joy",
+        "icon": "$(list-ordered)"
+      },
+      {
+        "command": "sparkJoy.openPr",
+        "title": "Open PR in Browser",
+        "category": "spark-joy",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "sparkJoy.openFile",
+        "title": "Open Diff",
+        "category": "spark-joy"
+      }
     ],
     "menus": {
       "commandPalette": [
-        { "command": "sparkJoy.openChunk", "when": "false" },
-        { "command": "sparkJoy.switchOrder", "when": "false" },
-        { "command": "sparkJoy.openPr", "when": "false" },
-        { "command": "sparkJoy.openFile", "when": "false" }
+        {
+          "command": "sparkJoy.openChunk",
+          "when": "false"
+        },
+        {
+          "command": "sparkJoy.switchOrder",
+          "when": "false"
+        },
+        {
+          "command": "sparkJoy.openPr",
+          "when": "false"
+        },
+        {
+          "command": "sparkJoy.openFile",
+          "when": "false"
+        }
       ],
       "view/title": [
-        { "command": "sparkJoy.refresh", "when": "view == sparkJoy.reviews", "group": "navigation" }
+        {
+          "command": "sparkJoy.refresh",
+          "when": "view == sparkJoy.reviews",
+          "group": "navigation"
+        }
       ],
       "view/item/context": [
-        { "command": "sparkJoy.openChunk", "when": "view == sparkJoy.reviews && viewItem =~ /^chunk/", "group": "inline@1" },
-        { "command": "sparkJoy.openPr", "when": "view == sparkJoy.reviews && viewItem =~ /\\.url$/", "group": "inline@2" },
-        { "command": "sparkJoy.switchOrder", "when": "view == sparkJoy.reviews && viewItem == run.orders", "group": "inline" }
+        {
+          "command": "sparkJoy.openChunk",
+          "when": "view == sparkJoy.reviews && viewItem =~ /^chunk/",
+          "group": "inline@1"
+        },
+        {
+          "command": "sparkJoy.openPr",
+          "when": "view == sparkJoy.reviews && viewItem =~ /\\.url$/",
+          "group": "inline@2"
+        },
+        {
+          "command": "sparkJoy.switchOrder",
+          "when": "view == sparkJoy.reviews && viewItem == run.orders",
+          "group": "inline"
+        }
       ]
     }
   },
