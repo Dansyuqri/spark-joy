@@ -17,6 +17,7 @@ import {
 import type { Hunk, PrKey } from "../../../shared/schema";
 import type { Issue } from "../../../shared/validate";
 import { git } from "../../../cli/lib/git";
+import { runStatus, type Step } from "../../../cli/lib/next";
 import { listRuns, readState, runPaths, writeJson, type RunPaths } from "../../../cli/lib/runs";
 import type { loadRun } from "../../../cli/lib/server";
 import { applyHunks } from "../../../cli/lib/stack";
@@ -229,3 +230,18 @@ export async function setStrategy(paths: RunPaths, strategy: string): Promise<vo
 
 // A run's directory back to its paths: <root>/.spark-joy/<name>.
 export const pathsOf = (dir: string): RunPaths => runPaths(join(dir, "..", ".."), dir.split(/[\\/]/).pop()!);
+
+// What to do next with a run, as `spark-joy status` says it. The sidebar is
+// already the review, so a step that only opens the review app is left out.
+export async function nextSteps(paths: RunPaths): Promise<Step[]> {
+  return (await runStatus(paths)).next.filter((s) => !("cmd" in s && /^serve\b/.test(s.cmd)));
+}
+
+// How a step reads in the sidebar, and what its button runs or copies. A
+// command runs in a terminal through the configured CLI; a line for the agent
+// is copied, for the agent to do the judgment part.
+export function stepAction(step: Step, cli: string): { label: string; kind: "cmd" | "ask"; text: string; why?: string } {
+  const why = step.why ? { why: step.why } : {};
+  if ("cmd" in step) return { label: `Run: spark-joy ${step.cmd}`, kind: "cmd", text: `${cli} ${step.cmd}`, ...why };
+  return { label: `Ask your agent: ${step.ask}`, kind: "ask", text: step.ask, ...why };
+}

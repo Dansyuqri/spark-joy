@@ -17,7 +17,7 @@
   "categories": ["Other"],
   "main": "./dist/extension.js",
   "activationEvents": [
-    "workspaceContains:.spark-joy"
+    "onStartupFinished"
   ],
   "contributes": {
     "viewsContainers": {
@@ -41,14 +41,28 @@
       { "command": "sparkJoy.openChunk", "title": "Open All Changes", "category": "spark-joy", "icon": "$(diff-multiple)" },
       { "command": "sparkJoy.switchOrder", "title": "Switch Review Order", "category": "spark-joy", "icon": "$(list-ordered)" },
       { "command": "sparkJoy.openPr", "title": "Open PR in Browser", "category": "spark-joy", "icon": "$(link-external)" },
-      { "command": "sparkJoy.openFile", "title": "Open Diff", "category": "spark-joy" }
+      { "command": "sparkJoy.openFile", "title": "Open Diff", "category": "spark-joy" },
+      { "command": "sparkJoy.runStep", "title": "Run in Terminal", "category": "spark-joy", "icon": "$(play)" },
+      { "command": "sparkJoy.copyStep", "title": "Copy for Agent", "category": "spark-joy", "icon": "$(copy)" }
     ],
+    "configuration": {
+      "title": "spark-joy",
+      "properties": {
+        "sparkJoy.command": {
+          "type": "string",
+          "default": "spark-joy",
+          "markdownDescription": "How to run the spark-joy CLI, e.g. `npx @dansyuqri/spark-joy` when it isn't installed globally."
+        }
+      }
+    },
     "menus": {
       "commandPalette": [
         { "command": "sparkJoy.openChunk", "when": "false" },
         { "command": "sparkJoy.switchOrder", "when": "false" },
         { "command": "sparkJoy.openPr", "when": "false" },
-        { "command": "sparkJoy.openFile", "when": "false" }
+        { "command": "sparkJoy.openFile", "when": "false" },
+        { "command": "sparkJoy.runStep", "when": "false" },
+        { "command": "sparkJoy.copyStep", "when": "false" }
       ],
       "view/title": [
         { "command": "sparkJoy.refresh", "when": "view == sparkJoy.reviews", "group": "navigation" }
@@ -56,7 +70,9 @@
       "view/item/context": [
         { "command": "sparkJoy.openChunk", "when": "view == sparkJoy.reviews && viewItem =~ /^chunk/", "group": "inline@1" },
         { "command": "sparkJoy.openPr", "when": "view == sparkJoy.reviews && viewItem =~ /\\.url$/", "group": "inline@2" },
-        { "command": "sparkJoy.switchOrder", "when": "view == sparkJoy.reviews && viewItem == run.orders", "group": "inline" }
+        { "command": "sparkJoy.switchOrder", "when": "view == sparkJoy.reviews && viewItem == run.orders", "group": "inline" },
+        { "command": "sparkJoy.runStep", "when": "view == sparkJoy.reviews && viewItem == next.cmd", "group": "inline" },
+        { "command": "sparkJoy.copyStep", "when": "view == sparkJoy.reviews && viewItem == next.ask", "group": "inline" }
       ]
     }
   },
